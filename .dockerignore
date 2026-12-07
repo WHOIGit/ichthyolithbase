@@ -1,0 +1,13 @@
+.git
+.venv
+.pgdata
+.run
+vols
+**/.env*
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+design
+openspec
+.claude
+.agents

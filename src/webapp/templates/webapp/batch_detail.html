@@ -1,0 +1,86 @@
+{% extends "webapp/base.html" %}
+{% block title %}Batch {{ batch.batch_key|default:"" }} · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container py-4">
+  <div class="small text-secondary mb-1">
+    <a href="{% url 'ffid_list' %}" class="text-decoration-none">FFIDs &amp; Inbox</a> /
+    <a href="{% url 'ffid_detail' ffid %}" class="text-decoration-none mono">{{ ffid }}</a> /
+  </div>
+  <h1 class="h4 mono mb-3">{{ batch.batch_key }}</h1>
+
+  {% if errors %}
+    <div class="alert alert-warning py-2 small">
+      {% for err in errors %}<div>{{ err }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% if batch %}
+    <section class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Batch Metadata</div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-sm-3 text-secondary">Kind</dt>
+          <dd class="col-sm-9">{{ batch.kind_label }} (<span class="mono">{{ batch.kind }}</span>)</dd>
+          <dt class="col-sm-3 text-secondary">Producer</dt>
+          <dd class="col-sm-9">{{ batch.producer_kind }} · <span class="mono">{{ batch.producer_id }}</span></dd>
+          <dt class="col-sm-3 text-secondary">Status</dt>
+          <dd class="col-sm-9">{{ batch.status }}</dd>
+          <dt class="col-sm-3 text-secondary">Model</dt>
+          <dd class="col-sm-9 mono">{{ batch.model_name|default:"—" }}{% if batch.model_sha256 %} ({{ batch.model_sha256|slice:":12" }}…){% endif %}</dd>
+          <dt class="col-sm-3 text-secondary">Param hash</dt>
+          <dd class="col-sm-9 mono">{{ batch.inference_parameter_hash|default:"—" }}</dd>
+          <dt class="col-sm-3 text-secondary">Prefect flow run</dt>
+          <dd class="col-sm-9 mono">
+            {% if batch.prefect_flow_run_id and prefect_ui_url %}
+              <a href="{{ prefect_ui_url }}/runs/flow-run/{{ batch.prefect_flow_run_id }}" target="_blank" rel="noopener">{{ batch.prefect_flow_run_id }}</a>
+            {% else %}
+              {{ batch.prefect_flow_run_id|default:"—" }}
+            {% endif %}
+          </dd>
+          <dt class="col-sm-3 text-secondary">Recorded at</dt>
+          <dd class="col-sm-9">{{ batch.recorded_at }}</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header bg-white fw-semibold">Products in Batch ({{ batch.item_count }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Entity (ROI / Draft)</th>
+              <th>Object ID</th>
+              <th>Revision ID</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in batch.rows %}
+              <tr>
+                <td>
+                  <a class="mono text-decoration-none fw-semibold" href="{% url 'object_detail' r.entity_id %}">
+                    {{ r.entity_id }}
+                  </a>
+                </td>
+                <td class="mono small">{{ r.objid|default:"(draft)" }}</td>
+                <td class="mono small">{{ r.revision_id }}</td>
+                <td class="small">
+                  {% if kind == "roi_state" %}
+                    mark {{ r.roi_mark }} · {{ r.action }} · {{ r.roi_class }}
+                    {% if r.confidence is not None %} · conf {{ r.confidence|floatformat:2 }}{% endif %}
+                  {% elif kind == "mask_state" %}
+                    mask mark {{ r.roi_mask_mark }} · {{ r.review_status }} · <span class="mono">{{ r.mask_sha256|slice:":8" }}</span>
+                  {% else %}
+                    pub mark {{ r.publication_mark }} · {{ r.margin_mode }} ({{ r.margin }})
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "webapp/base.html" %}
+{% block title %}Prefect Flows · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container py-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <div class="workspace-eyebrow">Pipeline Operations</div>
+      <h1 class="h3 mb-0">Prefect Flows</h1>
+    </div>
+    {% if prefect_ui_url %}
+      <a class="btn btn-sm btn-outline-dark" href="{{ prefect_ui_url }}" target="_blank" rel="noopener">Open Prefect UI</a>
+    {% endif %}
+  </div>
+
+  {% if error %}
+    <div class="alert alert-warning py-2 small">{{ error }}</div>
+  {% endif %}
+
+  <section class="card mb-4">
+    <div class="card-header bg-white fw-semibold">Registered Deployments ({{ deployments|length }})</div>
+    {% if deployments %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Deployment</th>
+              <th>Work Pool</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for dep in deployments %}
+              <tr>
+                <td class="mono fw-semibold">{{ dep.name }}</td>
+                <td><span class="badge text-bg-light border">{{ dep.work_pool_name|default:"—" }}</span></td>
+                <td class="small text-secondary">{{ dep.description|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-body text-secondary small">No Prefect deployments found.</div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header bg-white fw-semibold">Recent Flow Runs</div>
+    {% if recent_runs %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Run</th>
+              <th>Deployment</th>
+              <th>State</th>
+              <th>Target FFID</th>
+              <th>Started</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recent_runs %}
+              <tr>
+                <td class="mono small">
+                  {% if prefect_ui_url and r.id %}
+                    <a href="{{ prefect_ui_url }}/runs/flow-run/{{ r.id }}" target="_blank" rel="noopener">{{ r.name|default:r.id }}</a>
+                  {% else %}
+                    {{ r.name|default:r.id }}
+                  {% endif %}
+                </td>
+                <td class="mono small">{{ r.deployment_name }}</td>
+                <td>
+                  <span class="badge {% if r.state_type == 'COMPLETED' %}text-bg-success{% elif r.state_type == 'RUNNING' or r.state_type == 'PENDING' or r.state_type == 'SCHEDULED' %}text-bg-primary{% elif r.state_type == 'FAILED' or r.state_type == 'CRASHED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                    {{ r.state_name }}
+                  </span>
+                </td>
+                <td class="mono small">
+                  {% if r.parameters.ffid %}
+                    <a href="{% url 'ffid_detail' r.parameters.ffid %}">{{ r.parameters.ffid }}</a>
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td class="small text-secondary">{{ r.start_time|default:r.created|slice:":19" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-body text-secondary small">No recent flow runs found.</div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

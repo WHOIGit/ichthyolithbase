@@ -1,0 +1,46 @@
+{% if errors %}
+  <div class="alert alert-warning m-3 mb-0 py-2 small">
+    {% for err in errors %}<div>{{ err }}</div>{% endfor %}
+  </div>
+{% endif %}
+
+{% if ffid_rows %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>FFID</th>
+          <th>Site</th>
+          <th>Zoom</th>
+          <th>Size</th>
+          <th>Pipeline Stages <span class="text-secondary fw-normal small">(Ingest · ROIs · Masks · Canonical)</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ffid_rows %}
+          <tr>
+            <td>
+              <a class="mono fw-semibold text-decoration-none" href="{% url 'ffid_detail' row.summary.ffid %}">
+                {{ row.summary.ffid }}
+              </a>
+            </td>
+            <td>{{ row.summary.site }}</td>
+            <td><span class="badge text-bg-light border">{{ row.summary.zoom }}</span></td>
+            <td class="text-secondary small">{{ row.summary.width }}×{{ row.summary.height }}</td>
+            <td>
+              <div class="pip-strip">
+                {% for pip in row.pips %}
+                  <span class="stage-pip stage-pip-{{ pip.state }}"
+                        title="{{ pip.tooltip }}"
+                        aria-label="{{ pip.label }}: {{ pip.tooltip }}"></span>
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="p-3 text-secondary small">No registered fullframes match the current filter.</div>
+{% endif %}

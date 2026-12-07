@@ -1,0 +1,67 @@
+<div class="modal-header">
+  <h5 class="modal-title">Launch {{ spec.title }}</h5>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<form hx-post="{% url 'flow_launch_modal' spec.deployment_name %}" hx-target="#app-modal-content">
+  {% csrf_token %}
+  <div class="modal-body">
+    <p class="small text-secondary mb-3">
+      {{ spec.description }}
+      <span class="badge text-bg-light border ms-1">pool: {{ spec.work_pool }}</span>
+    </p>
+
+    {% if form_errors %}
+      <div class="alert alert-danger py-2 small">
+        {% for err in form_errors %}<div>{{ err }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% if models_error %}
+      <div class="alert alert-warning py-2 small">Could not load models: {{ models_error }}</div>
+    {% endif %}
+
+    <div class="mb-3">
+      <label class="form-label small fw-semibold" for="launch-ffid">Target FFID (locked)</label>
+      <input class="form-control form-control-sm mono bg-light" id="launch-ffid" name="ffid" value="{{ ffid }}" readonly>
+    </div>
+
+    {% if spec.model_task %}
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="launch-model">Model ({{ spec.model_task }}) *</label>
+        {% if models %}
+          <select class="form-select form-select-sm" id="launch-model" name="model_sha256" required>
+            {% for m in models %}
+              <option value="{{ m.sha256 }}"{% if m.sha256 == selected_model %} selected{% endif %}>
+                {{ m.name }} ({{ m.sha256|slice:":10" }}… · {{ m.framework }})
+              </option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <div class="alert alert-warning py-2 small mb-0">
+            No active <span class="mono">{{ spec.model_task }}</span> models registered.
+            <a href="{% url 'models_page' %}">Register a model first.</a>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% for field in param_fields %}
+      {% if field.type == "bool" %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="param-{{ field.name }}" name="{{ field.name }}"
+                 {% if field.value %}checked{% endif %}>
+          <label class="form-check-label small mono" for="param-{{ field.name }}">{{ field.name }}</label>
+        </div>
+      {% else %}
+        <div class="mb-2">
+          <label class="form-label small mono mb-1" for="param-{{ field.name }}">{{ field.name }}</label>
+          <input class="form-control form-control-sm" id="param-{{ field.name }}" name="{{ field.name }}"
+                 value="{{ field.value }}">
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button type="submit" class="btn btn-sm btn-success">Launch Flow</button>
+  </div>
+</form>

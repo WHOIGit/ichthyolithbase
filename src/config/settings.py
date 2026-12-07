@@ -48,7 +48,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "django.contrib.postgres",
     "ninja",
     "axes",
     "accounts",
@@ -90,33 +89,22 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
-# PostgreSQL when POSTGRES_DB is set (local unix socket via `db-start` in nix
-# develop, or Postgres in compose/prod); SQLite fallback for lightweight dev
-# stacks such as `ichthyoflow-deploy/compose.dev.yaml`.
+# SQLite for Django's own lightweight state (users, sessions, Label Studio project configs).
+# Scientific catalogue data lives in ichthyolith-db.
 
-_postgres_db = env("POSTGRES_DB", default="")
-if _postgres_db:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": _postgres_db,
-            "USER": env("POSTGRES_USER", default="ichthyolithbase"),
-            "PASSWORD": env("POSTGRES_PASSWORD", default=""),
-            "HOST": env("POSTGRES_HOST", default=""),
-            "PORT": env.int("POSTGRES_PORT", default=5432),
-        }
+_sqlite_path = Path(
+    env("DJANGO_SQLITE_PATH", default=str(BASE_DIR.parent / ".run" / "ichthyolithbase.sqlite3"))
+)
+if not _sqlite_path.is_absolute():
+    _sqlite_path = BASE_DIR.parent / _sqlite_path
+_sqlite_path.parent.mkdir(parents=True, exist_ok=True)
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": _sqlite_path,
     }
-else:
-    _sqlite_path = Path(env("DJANGO_SQLITE_PATH", default=str(BASE_DIR.parent / ".run" / "db.sqlite3")))
-    if not _sqlite_path.is_absolute():
-        _sqlite_path = BASE_DIR.parent / _sqlite_path
-    _sqlite_path.parent.mkdir(parents=True, exist_ok=True)
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": _sqlite_path,
-        }
-    }
+}
 
 
 # Authentication

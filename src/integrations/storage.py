@@ -1,7 +1,8 @@
-"""S3 / RustFS storage helper for canonical imagery and inbox assets."""
+"""S3 / RustFS storage helper for canonical imagery, inbox staging, and models."""
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 import boto3
@@ -17,7 +18,7 @@ class StorageError(Exception):
 
 
 class StorageClient:
-    """Thin wrapper over boto3 for reading imagery and listing inbox/model keys."""
+    """Thin wrapper over boto3 for reading imagery, scanning inbox/models, and writing configs."""
 
     def __init__(
         self,
@@ -64,7 +65,7 @@ class StorageClient:
         except (ClientError, BotoCoreError) as exc:
             return ServiceStatus("error", str(exc))
 
-    def list_keys(self, prefix: str, *, max_keys: int = 200) -> list[dict[str, Any]]:
+    def list_keys(self, prefix: str, *, max_keys: int = 500) -> list[dict[str, Any]]:
         try:
             resp = self._client().list_objects_v2(
                 Bucket=self.bucket, Prefix=prefix, MaxKeys=max_keys
@@ -89,6 +90,33 @@ class StorageClient:
             return body, content_type
         except (ClientError, BotoCoreError) as exc:
             raise StorageError(f"Could not read s3://{self.bucket}/{key}: {exc}") from exc
+
+    def put_bytes(
+        self, key: str, data: bytes, *, content_type: str = "application/octet-stream"
+    ) -> None:
+        try:
+            self._client().put_object(
+                Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
+            )
+        except (ClientError, BotoCoreError) as exc:
+            raise StorageError(f"Could not write s3://{self.bucket}/{key}: {exc}") from exc
+
+    def compute_sha256(self, key: str) -> tuple[str, int]:
+        """Stream an S3 object and return (sha256_hex, size_bytes)."""
+        try:
+            resp = self._client().get_object(Bucket=self.bucket, Key=key)
+            body = resp["Body"]
+            hasher = hashlib.sha256()
+            total = 0
+            while True:
+                chunk = body.read(1024 * 1024)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+                total += len(chunk)
+            return hasher.hexdigest(), total
+        except (ClientError, BotoCoreError) as exc:
+            raise StorageError(f"Could not hash s3://{self.bucket}/{key}: {exc}") from exc
 
 
 def default_storage_client(**kwargs: Any) -> StorageClient:

@@ -11,6 +11,10 @@
   --ib-canonical-soft: #e6f3f7;
   --ib-pipeline: #6d4c1d;
   --ib-pipeline-soft: #f8f1e5;
+  --ib-pip-complete: #198754;
+  --ib-pip-draft: #fd7e14;
+  --ib-pip-active: #0d6efd;
+  --ib-pip-none: #adb5bd;
 }
 
 html, body {
@@ -153,4 +157,69 @@ body.workspace-pipeline .workspace-eyebrow {
   border: 1px solid var(--ib-line);
   border-radius: .375rem;
   background: #fbfcfd;
+}
+
+/* Pipeline stage pips on FFID list */
+.pip-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.stage-pip {
+  display: inline-block;
+  vertical-align: middle;
+  cursor: help;
+}
+
+.stage-pip-complete {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ib-pip-complete);
+}
+
+.stage-pip-draft {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ib-pip-draft);
+}
+
+.stage-pip-active {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ib-pip-active);
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, .22);
+}
+
+.stage-pip-none {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--ib-pip-none);
+  margin: 0 2px;
+}
+
+.mono {
+  font-family: var(--bs-font-monospace);
+  font-size: .85em;
+}
+
+.json-pre {
+  background: #f8fafc;
+  border: 1px solid var(--ib-line);
+  border-radius: .375rem;
+  padding: .75rem;
+  font-size: .8rem;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.ff-thumb {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: .375rem;
+  border: 1px solid var(--ib-line);
 }

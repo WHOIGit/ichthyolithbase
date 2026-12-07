@@ -31,16 +31,17 @@
     <div class="col-md-6">
       <div class="card h-100 workspace-card workspace-card-pipeline">
         <div class="card-body d-flex flex-column">
-          <div class="workspace-eyebrow">Pipeline &amp; Provenance</div>
-          <h2 class="h5 card-title mt-1">Manage Flows &amp; Inspect Lineage</h2>
+          <div class="workspace-eyebrow">Pipeline &amp; Management</div>
+          <h2 class="h5 card-title mt-1">Adopt Inbox, Launch Flows &amp; Inspect Provenance</h2>
           <p class="card-text text-secondary flex-grow-1">
-            Inspect append-only marks, draft detections, and Improv provenance envelopes,
-            review inbox staging, and launch or monitor Prefect flows.
+            Adopt raw fullframes from S3 inbox, monitor stage completion pips per FFID, launch
+            Prefect inference/review flows, inspect provenance batches, and manage models &amp; Label Studio projects.
           </p>
           <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-sm btn-dark" href="{% url 'provenance' %}">Provenance Explorer</a>
+            <a class="btn btn-sm btn-dark" href="{% url 'ffid_list' %}">FFIDs &amp; Inbox</a>
             <a class="btn btn-sm btn-outline-dark" href="{% url 'flows' %}">Prefect Flows</a>
-            <a class="btn btn-sm btn-outline-secondary" href="{% url 'ops' %}">Inbox &amp; Models</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'models_page' %}">Models</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'labelstudio_projects' %}">Label Studio</a>
           </div>
         </div>
       </div>

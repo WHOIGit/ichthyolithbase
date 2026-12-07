@@ -18,15 +18,8 @@ DJANGO_SUPERUSER_USERNAME=admin
 DJANGO_SUPERUSER_EMAIL=
 DJANGO_SUPERUSER_PASSWORD=  # YOUR SUPERUSER PASSWORD
 
-# Django's own database (users, sessions, UI state).
-# When POSTGRES_DB is set, PostgreSQL is used (local socket via `db-start` in nix develop,
-# or the shared Postgres container in compose). Leave POSTGRES_DB empty to use SQLite.
-POSTGRES_DB=ichthyolithbase
-POSTGRES_USER=ichthyolithbase
-POSTGRES_PASSWORD=  # YOUR DB PASSWORD (empty is fine for local unix-socket trust auth)
-POSTGRES_HOST=
-#POSTGRES_PORT=5432
-#DJANGO_SQLITE_PATH=.run/ichthyolithbase.sqlite3
+# Lightweight SQLite database for Django users, sessions, and UI config (Label Studio projects, etc.).
+DJANGO_SQLITE_PATH=.run/ichthyolithbase.sqlite3
 
 # --- Upstream services (matches ichthyoflow-deploy dev stack defaults) --------
 ICHTHYOLITH_DB_URL=http://127.0.0.1:8000

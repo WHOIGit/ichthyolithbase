@@ -1,0 +1,122 @@
+{% extends "webapp/base.html" %}
+{% block title %}FFIDs &amp; Inbox · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container py-4">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <div>
+      <div class="workspace-eyebrow">Pipeline Management</div>
+      <h1 class="h3 mb-0">Fullframes &amp; Inbox</h1>
+    </div>
+    <div class="d-flex align-items-center gap-3 small text-secondary">
+      <span><span class="stage-pip stage-pip-complete me-1"></span>Complete</span>
+      <span><span class="stage-pip stage-pip-draft me-1"></span>Draft / Inferred</span>
+      <span><span class="stage-pip stage-pip-active me-1"></span>Active flow</span>
+      <span><span class="stage-pip stage-pip-none me-1"></span>Not done</span>
+    </div>
+  </div>
+
+  {# --- Top Section: S3 Inbox --- #}
+  <section class="card mb-4">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between">
+      <div>
+        <span class="fw-semibold">Inbox</span>
+        <span class="text-secondary small ms-2 mono">{{ inbox_prefix }}</span>
+        <span class="badge text-bg-secondary ms-1">{{ inbox_candidates|length }}</span>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'ffid_list' %}">Rescan</a>
+    </div>
+    <div class="card-body p-0">
+      {% if inbox_error %}
+        <div class="alert alert-warning m-3 mb-3 py-2">{{ inbox_error }}</div>
+      {% elif inbox_candidates %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Raw Image</th>
+                <th>Heightmap</th>
+                <th>Parsed FFID (best guess)</th>
+                <th>Config</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in inbox_candidates %}
+                <tr>
+                  <td class="mono">{{ item.filename }}</td>
+                  <td>
+                    {% if item.raw_heightmap_key %}
+                      <span class="badge text-bg-light border">paired</span>
+                    {% else %}
+                      <span class="text-secondary small">—</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if item.guess.parsed_ok %}
+                      <span class="mono">{{ item.guess.ffid }}</span>
+                      <span class="badge text-bg-light border ms-1">{{ item.guess.site }}</span>
+                      <span class="badge text-bg-light border">{{ item.guess.zoom }}</span>
+                    {% else %}
+                      <span class="text-warning-emphasis small">Needs manual FFID</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if item.has_config %}
+                      <span class="badge text-bg-info">YAML present</span>
+                    {% else %}
+                      <span class="text-secondary small">None</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <button type="button"
+                            class="btn btn-sm btn-success"
+                            hx-get="{% url 'inbox_adopt_modal' %}?raw_image_key={{ item.raw_image_key|urlencode }}&raw_heightmap_key={{ item.raw_heightmap_key|default:''|urlencode }}&rel_stem={{ item.rel_stem|urlencode }}"
+                            hx-target="#app-modal-content">
+                      Adopt…
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-3 text-secondary small">No pending fullframes found in <span class="mono">{{ inbox_prefix }}</span>.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  {# --- Main Section: Registered Fullframes --- #}
+  <section class="card">
+    <div class="card-header bg-white">
+      <form class="row g-2 align-items-center" method="get" action="{% url 'ffid_list' %}">
+        <div class="col-auto">
+          <span class="fw-semibold">Registered Fullframes</span>
+        </div>
+        <div class="col-auto">
+          <select class="form-select form-select-sm" name="site" aria-label="Filter by site">
+            <option value="">All sites</option>
+            {% for s in sites %}
+              <option value="{{ s }}"{% if s == selected_site %} selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-auto flex-grow-1" style="max-width: 320px;">
+          <input class="form-control form-control-sm" type="search" name="q" value="{{ query }}"
+                 placeholder="Filter by FFID or sample…">
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-sm btn-outline-secondary" type="submit">Filter</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="ffid-table-container"
+         hx-get="{% url 'ffid_table_partial' %}?site={{ selected_site|urlencode }}&q={{ query|urlencode }}"
+         hx-trigger="every 10s"
+         hx-swap="innerHTML">
+      {% include "webapp/_ffid_table.html" %}
+    </div>
+  </section>
+</main>
+{% endblock %}

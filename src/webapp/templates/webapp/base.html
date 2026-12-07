@@ -8,6 +8,8 @@
   <link rel="icon" href="{% static 'app/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'app/app.css' %}">
+  <script src="{% static 'vendor/bootstrap-5.3.8/bootstrap.bundle.min.js' %}" defer></script>
+  <script src="{% static 'vendor/htmx-2.0.4/htmx.min.js' %}" defer></script>
   <script type="module" src="{% static 'app/main.js' %}"></script>
 </head>
 <body class="{% block body_class %}page workspace-{{ workspace|default:'overview' }}{% endblock %}">
@@ -24,12 +26,14 @@
 
   <div class="nav-group nav-group-pipeline" aria-label="Pipeline and provenance">
     <span class="nav-group-label">Pipeline</span>
-    <a class="nav-link-item{% if nav_section == 'provenance' %} active{% endif %}"
-       href="{% url 'provenance' %}">Provenance</a>
+    <a class="nav-link-item{% if nav_section == 'ffid_list' %} active{% endif %}"
+       href="{% url 'ffid_list' %}">FFIDs &amp; Inbox</a>
     <a class="nav-link-item{% if nav_section == 'flows' %} active{% endif %}"
        href="{% url 'flows' %}">Flows</a>
-    <a class="nav-link-item{% if nav_section == 'ops' %} active{% endif %}"
-       href="{% url 'ops' %}">Inbox &amp; Models</a>
+    <a class="nav-link-item{% if nav_section == 'models_page' %} active{% endif %}"
+       href="{% url 'models_page' %}">Models</a>
+    <a class="nav-link-item{% if nav_section == 'labelstudio_projects' %} active{% endif %}"
+       href="{% url 'labelstudio_projects' %}">Label Studio</a>
   </div>
 
   <span class="flex-grow-1"></span>
@@ -44,6 +48,24 @@
     <a class="btn btn-sm btn-outline-primary" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Log in</a>
   {% endif %}
 </nav>
+
+{% if messages %}
+  <div class="container mt-3">
+    {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show py-2" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
 {% block content %}{% endblock %}
+
+<div class="modal fade" id="app-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" id="app-modal-content"></div>
+  </div>
+</div>
 </body>
 </html>

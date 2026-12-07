@@ -1,0 +1,94 @@
+<div class="modal-header">
+  <h5 class="modal-title">Adopt Inbox Fullframe</h5>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<form hx-post="{% url 'inbox_adopt_modal' %}" hx-target="#app-modal-content">
+  {% csrf_token %}
+  <input type="hidden" name="raw_image_key" value="{{ raw_image_key }}">
+  <input type="hidden" name="raw_heightmap_key" value="{{ raw_heightmap_key }}">
+  <input type="hidden" name="rel_stem" value="{{ rel_stem }}">
+  <div class="modal-body">
+    {% if form_errors %}
+      <div class="alert alert-danger py-2 small">
+        {% for err in form_errors %}<div>{{ err }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% if instruments_error %}
+      <div class="alert alert-warning py-2 small">Could not load instruments: {{ instruments_error }}</div>
+    {% endif %}
+
+    <div class="mb-3">
+      <label class="form-label small text-secondary mb-1">Source image key (locked)</label>
+      <input class="form-control form-control-sm mono bg-light" value="{{ raw_image_key }}" readonly>
+      {% if raw_heightmap_key %}
+        <div class="form-text mono">Paired heightmap: {{ raw_heightmap_key }}</div>
+      {% endif %}
+    </div>
+
+    <div class="row g-2 mb-2">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold" for="adopt-ffid">FFID *</label>
+        <input class="form-control form-control-sm mono" id="adopt-ffid" name="ffid" value="{{ values.ffid }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold" for="adopt-instrument">Instrument *</label>
+        {% if instruments %}
+          <select class="form-select form-select-sm" id="adopt-instrument" name="instrument_id" required>
+            <option value="">Select instrument…</option>
+            {% for inst in instruments %}
+              <option value="{{ inst.instrument_id }}"{% if inst.instrument_id == values.instrument_id %} selected{% endif %}>
+                {{ inst.instrument_id }} ({{ inst.institute }})
+              </option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input class="form-control form-control-sm" id="adopt-instrument" name="instrument_id"
+                 value="{{ values.instrument_id }}" placeholder="e.g. whoi_keyence" required>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-2 mb-2">
+      <div class="col-md-4">
+        <label class="form-label small" for="adopt-site">Site</label>
+        <input class="form-control form-control-sm" id="adopt-site" name="site" value="{{ values.site }}">
+      </div>
+      <div class="col-md-5">
+        <label class="form-label small" for="adopt-ssid">Slide section (SSID)</label>
+        <input class="form-control form-control-sm mono" id="adopt-ssid" name="ssid" value="{{ values.ssid }}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small" for="adopt-zoom">Zoom</label>
+        <input class="form-control form-control-sm" id="adopt-zoom" name="zoom" value="{{ values.zoom }}">
+      </div>
+    </div>
+
+    <div class="row g-2 mb-2">
+      <div class="col-md-4">
+        <label class="form-label small" for="adopt-fa">Focus area</label>
+        <input class="form-control form-control-sm" id="adopt-fa" name="focus_area" value="{{ values.focus_area }}" placeholder="optional">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small" for="adopt-px">Pixel size (µm)</label>
+        <input class="form-control form-control-sm" id="adopt-px" name="pixel_size_um" value="{{ values.pixel_size_um }}" placeholder="optional">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small" for="adopt-slide">Slide ID</label>
+        <input class="form-control form-control-sm" id="adopt-slide" name="slide_id" value="{{ values.slide_id }}" placeholder="optional">
+      </div>
+    </div>
+
+    <div class="mb-2">
+      <label class="form-label small" for="adopt-notes">Notes</label>
+      <input class="form-control form-control-sm" id="adopt-notes" name="notes" value="{{ values.notes }}">
+    </div>
+
+    <div class="form-text small">
+      Will write <span class="mono">{{ config_key }}</span> to S3 and launch <span class="mono">ingest-inbox</span>.
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button type="submit" class="btn btn-sm btn-success">Write Config &amp; Launch Ingest</button>
+  </div>
+</form>

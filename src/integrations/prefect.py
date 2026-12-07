@@ -74,13 +74,33 @@ class PrefectClient:
     def list_deployments(self, *, limit: int = 100) -> list[dict[str, Any]]:
         return self._request("POST", "/deployments/filter", json_body={"limit": limit})
 
+    def get_deployment_by_name(self, name: str) -> dict[str, Any] | None:
+        items = self._request(
+            "POST",
+            "/deployments/filter",
+            json_body={"deployments": {"name": {"any_": [name]}}, "limit": 5},
+        )
+        return items[0] if items else None
+
     def list_flow_runs(
-        self, *, limit: int = 25, deployment_ids: list[str] | None = None
+        self,
+        *,
+        limit: int = 25,
+        deployment_ids: list[str] | None = None,
+        state_types: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         body: dict[str, Any] = {"limit": limit, "sort": "START_TIME_DESC"}
         if deployment_ids:
             body["deployments"] = {"id": {"any_": deployment_ids}}
+        if state_types:
+            body["flow_runs"] = {"state": {"type": {"any_": state_types}}}
         return self._request("POST", "/flow_runs/filter", json_body=body)
+
+    def list_active_flow_runs(self, *, limit: int = 100) -> list[dict[str, Any]]:
+        return self.list_flow_runs(
+            limit=limit,
+            state_types=["SCHEDULED", "PENDING", "RUNNING"],
+        )
 
     def create_flow_run(
         self,
@@ -92,7 +112,9 @@ class PrefectClient:
         body: dict[str, Any] = {"parameters": parameters or {}}
         if name:
             body["name"] = name
-        return self._request("POST", f"/deployments/{deployment_id}/create_flow_run", json_body=body)
+        return self._request(
+            "POST", f"/deployments/{deployment_id}/create_flow_run", json_body=body
+        )
 
     def list_work_pools(self) -> list[dict[str, Any]]:
         return self._request("POST", "/work_pools/filter", json_body={})

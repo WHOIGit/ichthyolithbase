@@ -1,0 +1,70 @@
+{% extends "webapp/base.html" %}
+{% block title %}{{ entity_id }} · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container py-4">
+  <div class="small text-secondary mb-1">
+    <a href="{% url 'ffid_list' %}" class="text-decoration-none">FFIDs &amp; Inbox</a> /
+    {% if ffid %}
+      <a href="{% url 'ffid_detail' ffid %}" class="text-decoration-none mono">{{ ffid }}</a> /
+    {% endif %}
+  </div>
+  <h1 class="h4 mono mb-1">{{ entity_id }}</h1>
+  {% if objid %}
+    <div class="small text-secondary mb-3">Physical object: <span class="mono">{{ objid }}</span></div>
+  {% else %}
+    <div class="small text-warning-emphasis mb-3">Unvalidated draft (no objid yet)</div>
+  {% endif %}
+
+  {% if errors %}
+    <div class="alert alert-warning py-2 small">
+      {% for err in errors %}<div>{{ err }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-header bg-white fw-semibold">
+      Provenance Timeline ({{ timeline|length }})
+      <span class="text-secondary fw-normal small ms-2">Click any event to inspect the raw Improv envelope</span>
+    </div>
+    {% if timeline %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Recorded</th>
+              <th>Kind</th>
+              <th>Mark</th>
+              <th>Summary</th>
+              <th>Producer</th>
+              <th>Batch</th>
+              <th class="text-end">Envelope</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in timeline %}
+              <tr>
+                <td class="small text-secondary">{{ ev.recorded_at|slice:":19" }}</td>
+                <td><span class="badge text-bg-light border">{{ ev.kind_label }}</span></td>
+                <td class="mono small">{{ ev.mark }}</td>
+                <td class="small">{{ ev.summary }}</td>
+                <td class="small">{{ ev.producer_kind }} · <span class="mono">{{ ev.producer_id }}</span></td>
+                <td class="mono small">{{ ev.batch_id|default:"—" }}</td>
+                <td class="text-end">
+                  <button type="button"
+                          class="btn btn-sm btn-outline-secondary"
+                          hx-get="{% url 'provenance_envelope_modal' entity_id %}?kind={{ ev.kind|urlencode }}&data_hash={{ ev.data_hash|urlencode }}"
+                          hx-target="#app-modal-content">
+                    Inspect
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-body text-secondary small">No provenance events found for this entity.</div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

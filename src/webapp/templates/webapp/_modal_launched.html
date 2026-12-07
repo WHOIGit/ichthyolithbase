@@ -1,0 +1,23 @@
+<div class="modal-header">
+  <h5 class="modal-title text-success">{{ title }}</h5>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body">
+  <p class="mb-2">{{ detail }}</p>
+  <dl class="row small mb-0">
+    <dt class="col-sm-4 text-secondary">Deployment</dt>
+    <dd class="col-sm-8 mono">{{ deployment_name }}</dd>
+    <dt class="col-sm-4 text-secondary">Flow run</dt>
+    <dd class="col-sm-8 mono">{{ run.name|default:run.id }}</dd>
+    <dt class="col-sm-4 text-secondary">Run ID</dt>
+    <dd class="col-sm-8 mono">{{ run.id }}</dd>
+  </dl>
+</div>
+<div class="modal-footer">
+  {% if prefect_ui_url and run.id %}
+    <a class="btn btn-sm btn-outline-dark" href="{{ prefect_ui_url }}/runs/flow-run/{{ run.id }}" target="_blank" rel="noopener">
+      Open in Prefect UI
+    </a>
+  {% endif %}
+  <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">Done</button>
+</div>

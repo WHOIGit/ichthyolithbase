@@ -1,0 +1,69 @@
+{% extends "webapp/base.html" %}
+{% block title %}Canonical Fullframes · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container py-4">
+  <div class="workspace-eyebrow">Canonical Viewing</div>
+  <h1 class="h3 mb-3">Published Fullframes</h1>
+
+  {% if errors %}
+    <div class="alert alert-warning py-2 small">
+      {% for err in errors %}<div>{{ err }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-header bg-white">
+      <form class="row g-2 align-items-center" method="get">
+        <div class="col-auto">
+          <select class="form-select form-select-sm" name="site">
+            <option value="">All sites</option>
+            {% for s in sites %}
+              <option value="{{ s }}"{% if s == selected_site %} selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-auto flex-grow-1" style="max-width: 320px;">
+          <input class="form-control form-control-sm" type="search" name="q" value="{{ query }}" placeholder="Search FFID or sample…">
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
+        </div>
+      </form>
+    </div>
+    {% if ffid_rows %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Fullframe</th>
+              <th>Site</th>
+              <th>Sample</th>
+              <th>Zoom</th>
+              <th>Validated ROIs</th>
+              <th>Canonical ROIs</th>
+              <th class="text-end">Pipeline</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in ffid_rows %}
+              <tr>
+                <td class="mono fw-semibold">{{ row.summary.ffid }}</td>
+                <td>{{ row.summary.site }}</td>
+                <td class="small">{{ row.summary.sample }}</td>
+                <td><span class="badge text-bg-light border">{{ row.summary.zoom }}</span></td>
+                <td>{{ row.summary.roi_validated_count }}</td>
+                <td>{{ row.summary.canonical_count }}</td>
+                <td class="text-end">
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'ffid_detail' row.summary.ffid %}">Manage</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-body text-secondary small">No fullframes available.</div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

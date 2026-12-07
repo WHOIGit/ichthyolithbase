@@ -12,50 +12,18 @@
       devShells = forAllSystems (pkgs:
         let
           python = pkgs.python314;
-          postgresql = pkgs.postgresql_18;
 
-          # Local PostgreSQL in ./.pgdata, reachable only via a unix socket in that directory.
-          db-start = pkgs.writeShellApplication {
-            name = "db-start";
-            runtimeInputs = [ postgresql ];
-            text = ''
-              if [ ! -f "$PGDATA/PG_VERSION" ]; then
-                initdb --pgdata="$PGDATA" --username="$PGUSER" --auth=trust \
-                  --encoding=UTF8 --no-locale >/dev/null
-                fresh=1
-              fi
-              if pg_ctl status --pgdata="$PGDATA" >/dev/null; then
-                echo "postgres already running ($PGDATA)"
-              else
-                pg_ctl start --pgdata="$PGDATA" --log="$PGDATA/postgres.log" --wait \
-                  -o "-c listen_addresses=''' -c unix_socket_directories='$PGDATA' -p $PGPORT"
-              fi
-              if [ -n "''${fresh:-}" ]; then
-                createdb "$PGDATABASE"
-              fi
-            '';
-          };
-
-          db-stop = pkgs.writeShellApplication {
-            name = "db-stop";
-            runtimeInputs = [ postgresql ];
-            text = ''pg_ctl stop --pgdata="$PGDATA" --mode=fast'';
-          };
-
-          # Postgres plus Django's runserver in the background (own process group,
-          # so app-stop also ends the autoreloader's child). State lives in ./.run.
+          # Django's runserver in the background (own process group, so app-stop
+          # also ends the autoreloader's child). State lives in ./.run.
           # Defaults to port 8080 so it does not collide with ichthyolith-db on 8000.
           app-start = pkgs.writeShellApplication {
             name = "app-start";
-            runtimeInputs = [ db-start pkgs.util-linux ];
+            runtimeInputs = [ pkgs.util-linux ];
             text = ''
               : "''${PROJECT_ROOT:?run inside nix develop}"
               run="$PROJECT_ROOT/.run"
               pidfile="$run/runserver.pid"
               port="''${APP_PORT:-8080}"
-              if [ -n "''${POSTGRES_DB:-}" ]; then
-                db-start
-              fi
               if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
                 echo "runserver already running (pid $(cat "$pidfile"))"
                 exit 0
@@ -71,7 +39,6 @@
 
           app-stop = pkgs.writeShellApplication {
             name = "app-stop";
-            runtimeInputs = [ db-stop postgresql ];
             text = ''
               : "''${PROJECT_ROOT:?run inside nix develop}"
               pidfile="$PROJECT_ROOT/.run/runserver.pid"
@@ -82,18 +49,13 @@
                 echo "runserver not running"
               fi
               rm -f "$pidfile"
-              if [ -d "$PGDATA" ] && pg_ctl status --pgdata="$PGDATA" >/dev/null 2>&1; then
-                db-stop
-              else
-                echo "postgres not running"
-              fi
             '';
           };
         in
         {
           default = pkgs.mkShell {
             packages = [
-              python postgresql pkgs.ruff pkgs.nodejs db-start db-stop app-start app-stop
+              python pkgs.ruff pkgs.nodejs app-start app-stop
             ];
 
             PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
@@ -114,12 +76,6 @@
               set -a
               [ -f "$PROJECT_ROOT/.env" ] && . "$PROJECT_ROOT/.env"
               set +a
-
-              export PGDATA="$PROJECT_ROOT/.pgdata"
-              export POSTGRES_HOST="''${POSTGRES_HOST:-$PGDATA}"
-              export POSTGRES_PORT="''${POSTGRES_PORT:-5432}"
-              export PGHOST="$POSTGRES_HOST" PGPORT="$POSTGRES_PORT"
-              export PGUSER="''${POSTGRES_USER:-ichthyolithbase}" PGDATABASE="''${POSTGRES_DB:-ichthyolithbase}"
 
               if [ ! -d "$PROJECT_ROOT/.venv" ]; then
                 ${python}/bin/python -m venv "$PROJECT_ROOT/.venv"

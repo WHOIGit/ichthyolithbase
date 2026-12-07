@@ -1,0 +1,46 @@
+# Template for .env
+# Copy to `.env` (gitignored) and fill in secret/token values.
+
+DJANGO_SETTINGS_MODULE=config.settings
+DJANGO_SECRET_KEY=  # YOUR SECRET KEY (e.g. python -c "import secrets; print(secrets.token_urlsafe(50))")
+DJANGO_DEBUG=true
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+DJANGO_CSRF_TRUSTED_ORIGINS=
+# Set true behind a TLS-terminating reverse proxy (Apache/nginx):
+DJANGO_BEHIND_TLS_PROXY=false
+
+# Dev server port (defaults to 8080 to avoid colliding with ichthyolith-db on 8000).
+APP_PORT=8080
+
+# Created on start by `manage.py ensure_superuser` if missing.
+# Leave username or password empty to skip.
+DJANGO_SUPERUSER_USERNAME=admin
+DJANGO_SUPERUSER_EMAIL=
+DJANGO_SUPERUSER_PASSWORD=  # YOUR SUPERUSER PASSWORD
+
+# Django's own database (users, sessions, UI state).
+# When POSTGRES_DB is set, PostgreSQL is used (local socket via `db-start` in nix develop,
+# or the shared Postgres container in compose). Leave POSTGRES_DB empty to use SQLite.
+POSTGRES_DB=ichthyolithbase
+POSTGRES_USER=ichthyolithbase
+POSTGRES_PASSWORD=  # YOUR DB PASSWORD (empty is fine for local unix-socket trust auth)
+POSTGRES_HOST=
+#POSTGRES_PORT=5432
+#DJANGO_SQLITE_PATH=.run/ichthyolithbase.sqlite3
+
+# --- Upstream services (matches ichthyoflow-deploy dev stack defaults) --------
+ICHTHYOLITH_DB_URL=http://127.0.0.1:8000
+ICHTHYOLITH_DB_TOKEN=  # Copy ICHTHYOLITH_DB_TOKEN from ../ichthyoflow-deploy/.env
+
+PREFECT_API_URL=http://127.0.0.1:4200/api
+PREFECT_UI_URL=http://127.0.0.1:4200
+
+ICHTHYOFLOW_S3_ENDPOINT=http://127.0.0.1:9000
+ICHTHYOFLOW_S3_BUCKET=paleofishes
+ICHTHYOFLOW_S3_PATH_STYLE=true
+ICHTHYOFLOW_S3_ROOT_PREFIX=ichthyolith_imagery/
+ICHTHYOFLOW_S3_MODELS_PREFIX=models/
+ICHTHYOFLOW_S3_INBOX_PREFIX=ichthyoflow_inbox/
+AWS_ACCESS_KEY_ID=rustfsadmin
+AWS_SECRET_ACCESS_KEY=rustfsadmin
+AWS_REGION=us-east-1

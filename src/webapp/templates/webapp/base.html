@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}ichthyolithbase{% endblock %}</title>
+  <link rel="icon" href="{% static 'app/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.8/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'app/app.css' %}">
+  <script type="module" src="{% static 'app/main.js' %}"></script>
+</head>
+<body class="{% block body_class %}page workspace-{{ workspace|default:'overview' }}{% endblock %}">
+<nav class="topnav" aria-label="Main navigation">
+  <a class="brand" href="{% url 'home' %}">ichthyolithbase</a>
+
+  <div class="nav-group nav-group-canonical" aria-label="Canonical viewing">
+    <span class="nav-group-label">Canonical</span>
+    <a class="nav-link-item{% if nav_section == 'browse_fullframes' %} active{% endif %}"
+       href="{% url 'browse_fullframes' %}">Fullframes</a>
+    <a class="nav-link-item{% if nav_section == 'browse_rois' %} active{% endif %}"
+       href="{% url 'browse_rois' %}">ROIs</a>
+  </div>
+
+  <div class="nav-group nav-group-pipeline" aria-label="Pipeline and provenance">
+    <span class="nav-group-label">Pipeline</span>
+    <a class="nav-link-item{% if nav_section == 'provenance' %} active{% endif %}"
+       href="{% url 'provenance' %}">Provenance</a>
+    <a class="nav-link-item{% if nav_section == 'flows' %} active{% endif %}"
+       href="{% url 'flows' %}">Flows</a>
+    <a class="nav-link-item{% if nav_section == 'ops' %} active{% endif %}"
+       href="{% url 'ops' %}">Inbox &amp; Models</a>
+  </div>
+
+  <span class="flex-grow-1"></span>
+
+  {% if user.is_authenticated %}
+    <a href="{% url 'me' %}" class="nav-utility">{{ user.get_username }}</a>
+    {% if user.is_superuser %}<a href="{% url 'admin:index' %}" class="nav-utility">Admin</a>{% endif %}
+    <form method="post" action="{% url 'logout' %}" class="d-inline">
+      {% csrf_token %}<button class="btn btn-sm btn-link p-0 nav-utility">Log out</button>
+    </form>
+  {% else %}
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Log in</a>
+  {% endif %}
+</nav>
+{% block content %}{% endblock %}
+</body>
+</html>

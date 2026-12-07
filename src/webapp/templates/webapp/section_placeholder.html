@@ -1,0 +1,27 @@
+{% extends "webapp/base.html" %}
+{% block title %}{{ heading }} · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container narrow py-4">
+  <div class="workspace-eyebrow mb-1">
+    {% if workspace == "canonical" %}Canonical Viewing{% else %}Pipeline &amp; Provenance{% endif %}
+  </div>
+  <h1 class="h3 mb-2">{{ heading }}</h1>
+  <p class="text-secondary mb-4">{{ lead }}</p>
+
+  <div class="card">
+    <div class="card-header bg-white fw-semibold">Planned capabilities</div>
+    <ul class="list-group list-group-flush">
+      {% for item in planned %}
+        <li class="list-group-item">{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="mt-3">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'home' %}">Back to overview</a>
+    {% if nav_section == "flows" and prefect_ui_url %}
+      <a class="btn btn-sm btn-outline-dark ms-2" href="{{ prefect_ui_url }}" target="_blank" rel="noopener">Open Prefect UI</a>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,156 @@
+/* ichthyolithbase web app styles.
+ * Two visual workspace accents keep canonical scientific browsing visually
+ * distinct from pipeline & provenance operations.
+ */
+:root {
+  --ib-bg: #f4f6f8;
+  --ib-surface: #ffffff;
+  --ib-line: #e2e8f0;
+  --ib-muted: #64748b;
+  --ib-canonical: #0f5f7a;
+  --ib-canonical-soft: #e6f3f7;
+  --ib-pipeline: #6d4c1d;
+  --ib-pipeline-soft: #f8f1e5;
+}
+
+html, body {
+  background: var(--ib-bg);
+  font-size: 14px;
+}
+
+[x-cloak] {
+  display: none !important;
+}
+
+.narrow {
+  max-width: 760px;
+}
+
+/* Top navigation bar */
+.topnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  padding: .45rem 1rem;
+  background: var(--ib-surface);
+  border-bottom: 1px solid var(--ib-line);
+}
+
+body.workspace-canonical .topnav {
+  border-bottom: 2px solid var(--ib-canonical);
+}
+
+body.workspace-pipeline .topnav {
+  border-bottom: 2px solid var(--ib-pipeline);
+}
+
+.topnav .brand {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  letter-spacing: -.01em;
+}
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .15rem .35rem;
+  border-radius: .375rem;
+}
+
+.nav-group-canonical {
+  background: var(--ib-canonical-soft);
+}
+
+.nav-group-pipeline {
+  background: var(--ib-pipeline-soft);
+}
+
+.nav-group-label {
+  font-size: .7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 0 .35rem;
+  color: var(--ib-muted);
+}
+
+.nav-group-canonical .nav-group-label {
+  color: var(--ib-canonical);
+}
+
+.nav-group-pipeline .nav-group-label {
+  color: var(--ib-pipeline);
+}
+
+.nav-link-item {
+  padding: .2rem .55rem;
+  border-radius: .25rem;
+  color: #1e293b;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav-link-item:hover {
+  background: rgba(255, 255, 255, .7);
+}
+
+.nav-group-canonical .nav-link-item.active {
+  background: var(--ib-canonical);
+  color: #fff;
+}
+
+.nav-group-pipeline .nav-link-item.active {
+  background: var(--ib-pipeline);
+  color: #fff;
+}
+
+.nav-utility {
+  color: var(--ib-muted);
+  text-decoration: none;
+  font-size: .875rem;
+}
+
+.nav-utility:hover {
+  color: #0f172a;
+}
+
+/* Workspace cards & status tiles */
+.workspace-card {
+  border-top: 3px solid var(--ib-line);
+}
+
+.workspace-card-canonical {
+  border-top-color: var(--ib-canonical);
+}
+
+.workspace-card-pipeline {
+  border-top-color: var(--ib-pipeline);
+}
+
+.workspace-eyebrow {
+  font-size: .75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--ib-muted);
+}
+
+.workspace-card-canonical .workspace-eyebrow,
+body.workspace-canonical .workspace-eyebrow {
+  color: var(--ib-canonical);
+}
+
+.workspace-card-pipeline .workspace-eyebrow,
+body.workspace-pipeline .workspace-eyebrow {
+  color: var(--ib-pipeline);
+}
+
+.status-tile {
+  padding: .65rem .8rem;
+  border: 1px solid var(--ib-line);
+  border-radius: .375rem;
+  background: #fbfcfd;
+}

@@ -1,0 +1,94 @@
+{% extends "webapp/base.html" %}
+{% block title %}ichthyolithbase{% endblock %}
+{% block content %}
+{{ page|json_script:"page-data" }}
+<main class="container py-4">
+  <header class="mb-4">
+    <h1 class="h3 mb-1">ichthyolithbase</h1>
+    <p class="text-secondary mb-0">
+      Unified web interface for canonical ichthyolith imagery, append-only provenance, and ichthyoflow pipelines.
+    </p>
+  </header>
+
+  <section class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card h-100 workspace-card workspace-card-canonical">
+        <div class="card-body d-flex flex-column">
+          <div class="workspace-eyebrow">Canonical Viewing</div>
+          <h2 class="h5 card-title mt-1">Browse Published Data</h2>
+          <p class="card-text text-secondary flex-grow-1">
+            Explore registered sites, slide sections, fullframes, and canonical ROI chips, masks,
+            and heightmaps without pipeline or draft clutter.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-primary" href="{% url 'browse_fullframes' %}">Browse Fullframes</a>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'browse_rois' %}">Browse Canonical ROIs</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card h-100 workspace-card workspace-card-pipeline">
+        <div class="card-body d-flex flex-column">
+          <div class="workspace-eyebrow">Pipeline &amp; Provenance</div>
+          <h2 class="h5 card-title mt-1">Manage Flows &amp; Inspect Lineage</h2>
+          <p class="card-text text-secondary flex-grow-1">
+            Inspect append-only marks, draft detections, and Improv provenance envelopes,
+            review inbox staging, and launch or monitor Prefect flows.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-dark" href="{% url 'provenance' %}">Provenance Explorer</a>
+            <a class="btn btn-sm btn-outline-dark" href="{% url 'flows' %}">Prefect Flows</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{% url 'ops' %}">Inbox &amp; Models</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" x-data="statusMonitor" x-init="refresh()">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between">
+      <span class="fw-semibold">Stack Status</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" @click="refresh()" :disabled="loading">
+        <span x-show="!loading">Refresh</span>
+        <span x-show="loading" x-cloak>Checking…</span>
+      </button>
+    </div>
+    <div class="card-body">
+      <template x-if="error">
+        <div class="alert alert-danger py-2 mb-0" x-text="error"></div>
+      </template>
+      <div class="row g-3" x-show="!error">
+        <div class="col-md-4">
+          <div class="status-tile">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="fw-semibold">ichthyolith-db</span>
+              <span class="badge" :class="catalogueBadge" x-text="catalogueState"></span>
+            </div>
+            <div class="small text-secondary text-truncate" x-text="catalogueDetail"></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="status-tile">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="fw-semibold">Prefect API</span>
+              <span class="badge" :class="prefectBadge" x-text="prefectState"></span>
+            </div>
+            <div class="small text-secondary text-truncate" x-text="prefectDetail"></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="status-tile">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <span class="fw-semibold">Object Storage (S3)</span>
+              <span class="badge" :class="storageBadge" x-text="storageState"></span>
+            </div>
+            <div class="small text-secondary text-truncate" x-text="storageDetail"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

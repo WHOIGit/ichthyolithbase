@@ -1,0 +1,22 @@
+{% extends "webapp/base.html" %}
+{% block title %}{{ user.get_username }} · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container narrow py-4">
+  <h1 class="h4 mb-3">{{ user.get_username }}</h1>
+  <div class="card mb-3">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-4">Username</dt>
+        <dd class="col-sm-8">{{ user.get_username }}</dd>
+        <dt class="col-sm-4">Email</dt>
+        <dd class="col-sm-8">{{ user.email|default:"—" }}</dd>
+        <dt class="col-sm-4">Role</dt>
+        <dd class="col-sm-8">
+          {% if user.is_superuser %}Site admin{% elif user.is_staff %}Pipeline operator{% else %}Viewer{% endif %}
+        </dd>
+      </dl>
+    </div>
+  </div>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'password_change' %}">Change password</a>
+</main>
+{% endblock %}

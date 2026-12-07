@@ -1,0 +1,9 @@
+{% extends "webapp/base.html" %}
+{% block title %}Not allowed · ichthyolithbase{% endblock %}
+{% block content %}
+<main class="container narrow py-4">
+  <h1 class="h4 mb-3">Not allowed</h1>
+  <div class="alert alert-warning">{{ reason }}</div>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'home' %}">Back to overview</a>
+</main>
+{% endblock %}

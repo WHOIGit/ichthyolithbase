@@ -84,7 +84,8 @@ def test_flow_launch_modal_populates_models_and_launches(client, fake_upstream):
         {
             "ffid": SAMPLE_FFID,
             "model_sha256": SAMPLE_MODEL_SHA,
-            "score_threshold": "0.3",
+            "batch_size": "8",
+            "device": "",
             "render_annotated": "on",
         },
     )
@@ -93,8 +94,9 @@ def test_flow_launch_modal_populates_models_and_launches(client, fake_upstream):
     assert len(fake_upstream.prefect_runs_created) == 1
     params = fake_upstream.prefect_runs_created[0][1]["parameters"]
     assert params["ffid"] == SAMPLE_FFID
-    assert params["model_name"] == "yolo26s.pt"
-    assert params["score_threshold"] == 0.3
+    assert params["model_ref"] == {"name": "yolo26s.pt", "sha256": SAMPLE_MODEL_SHA}
+    assert params["batch_size"] == 8
+    assert "device" not in params
 
 
 @pytest.mark.django_db
@@ -125,6 +127,50 @@ def test_models_register_from_s3_and_labelstudio_crud(client, fake_upstream):
     )
     assert ls_resp.status_code == 302
     assert LabelStudioProject.objects.filter(project_id=42, is_default=True).exists()
+
+
+@pytest.mark.django_db
+def test_ffid_detail_uses_current_state_for_next_flow_and_keeps_history(client, fake_upstream):
+    # Append a newer human deletion mark that deactivates the only ROI on SAMPLE_FFID.
+    _, existing = fake_upstream.catalogue_get["/ichthyolith/index/roi_state"]
+    deleted_row = {
+        **existing[0],
+        "revision_id": "rev-delete-00001",
+        "batch_id": "cleanup-001",
+        "action": "deleted",
+        "roi_mark": 1,
+        "recorded_at": "2026-12-03T10:00:00Z",
+        "x1": None,
+        "y1": None,
+        "x2": None,
+        "y2": None,
+    }
+    fake_upstream.catalogue_get["/ichthyolith/index/roi_state"] = (200, [*existing, deleted_row])
+
+    resp = client.get(f"/ffids/{SAMPLE_FFID}/")
+    assert resp.status_code == 200
+    # Recommendation reflects current active state (0 ROIs -> detect-rois, not segment-rois).
+    assert "Start ROI Detection (SATI)" in resp.text
+    assert "Start Mask Segmentation (SAM2Plus)" not in resp.text
+    assert "0 ROI(s)" in resp.text
+    # Historical batches remain visible in the timeline.
+    assert "sati-001" in resp.text
+    assert "cleanup-001" in resp.text
+
+
+@pytest.mark.django_db
+def test_static_files_served_by_whitenoise_in_prod(settings, tmp_path):
+    from django.core.management import call_command
+    from django.test import Client
+
+    settings.DEBUG = False
+    settings.STATIC_ROOT = tmp_path / "staticfiles"
+    call_command("collectstatic", "--noinput", verbosity=0)
+
+    # Use a fresh WSGI Client so WhiteNoiseMiddleware indexes the collected STATIC_ROOT.
+    resp = Client().get("/static/app/main.js")
+    assert resp.status_code == 200
+    assert b"initHtmx" in b"".join(resp.streaming_content)
 
 
 @pytest.mark.django_db(transaction=True)

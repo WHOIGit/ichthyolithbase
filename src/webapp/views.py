@@ -42,6 +42,9 @@ from .pipeline import (
     build_stage_pips,
     group_rows_into_batches,
     index_active_runs_by_ffid,
+    resolve_current_masks,
+    resolve_current_publications,
+    resolve_current_rois,
     suggest_next_flow,
 )
 from .roles import user_info
@@ -400,6 +403,13 @@ def ffid_detail(request, ffid: str):
         root_prefix = settings.ICHTHYOFLOW_S3_ROOT_PREFIX.rstrip("/")
         annotated_key = f"{root_prefix}/fullframe_annotated/{ff['site']}/{ff['ffid']}.annotated.jpg"
 
+    # Use current active state for recommendations and entity counts, while
+    # keeping full history (`roi_rows`, `mask_rows`, `pub_rows`) for the timeline.
+    current_rois = resolve_current_rois(roi_rows)
+    active_entity_ids = {r["entity_id"] for r in current_rois}
+    current_masks = resolve_current_masks(mask_rows, active_entity_ids)
+    current_pubs = resolve_current_publications(pub_rows, active_entity_ids)
+
     context.update(
         {
             "ffid": ffid,
@@ -408,7 +418,9 @@ def ffid_detail(request, ffid: str):
             "view_mode": view_mode,
             "batches": batches,
             "batches_by_kind": batches_by_kind,
-            "next_flow": suggest_next_flow(roi_rows, mask_rows, pub_rows, active_stages),
+            "next_flow": suggest_next_flow(
+                current_rois, current_masks, current_pubs, active_stages
+            ),
             "active_stages": active_stages,
             "launchable_flows": [
                 FLOW_SPECS["detect-rois"],
@@ -416,9 +428,9 @@ def ffid_detail(request, ffid: str):
                 FLOW_SPECS["render-fullframe-annotated"],
             ],
             "annotated_key": annotated_key,
-            "roi_count": len({r["entity_id"] for r in roi_rows}),
-            "mask_count": len({r["entity_id"] for r in mask_rows}),
-            "pub_count": len({r["entity_id"] for r in pub_rows}),
+            "roi_count": len(current_rois),
+            "mask_count": len({r["entity_id"] for r in current_masks}),
+            "pub_count": len(current_pubs),
         }
     )
     return render(request, "webapp/ffid_detail.html", context)
@@ -619,11 +631,13 @@ def flow_launch_modal(request, deployment_name: str):
                 form_errors.append(f"Please select a registered {spec.model_task} model.")
             else:
                 matched = next((m for m in models if m.get("sha256") == model_sha), None)
-                if matched:
-                    params["model_name"] = matched["name"]
-                    params["model_sha256"] = matched["sha256"]
+                if matched is None:
+                    form_errors.append("Selected model was not found in ichthyolith-db.")
                 else:
-                    params["model_sha256"] = model_sha
+                    params["model_ref"] = {
+                        "name": matched["name"],
+                        "sha256": matched["sha256"],
+                    }
 
         for key, default_val in spec.default_params.items():
             if isinstance(default_val, bool):
@@ -641,7 +655,10 @@ def flow_launch_modal(request, deployment_name: str):
                 except ValueError:
                     form_errors.append(f"{key} must be a number.")
             else:
-                params[key] = request.POST.get(key, str(default_val)).strip()
+                raw = request.POST.get(key, str(default_val)).strip()
+                # Omit blank optional string fields (e.g. device, sam2_config) so Prefect uses None.
+                if raw:
+                    params[key] = raw
 
         if not form_errors:
             try:

@@ -60,7 +60,8 @@ FLOW_SPECS: dict[str, FlowLaunchSpec] = {
         work_pool="gpu-sati",
         default_params={
             "auto_verify": False,
-            "score_threshold": 0.25,
+            "batch_size": 16,
+            "device": "",
             "render_annotated": True,
         },
     ),
@@ -71,9 +72,9 @@ FLOW_SPECS: dict[str, FlowLaunchSpec] = {
         model_task="segmenter",
         work_pool="gpu-sam2plus",
         default_params={
-            "include_drafts": True,
             "auto_verify": False,
-            "window_size": 1024,
+            "sam2_config": "",
+            "device": "",
             "render_annotated": True,
         },
     ),
@@ -91,7 +92,7 @@ FLOW_SPECS: dict[str, FlowLaunchSpec] = {
         description="Import validated ROIs from an interim rois.csv file.",
         model_task=None,
         work_pool="cpu",
-        default_params={"rois_csv_path": ""},
+        default_params={"rois_csv": ""},
     ),
 }
 
@@ -245,30 +246,94 @@ def build_stage_pips(
     return pips
 
 
+INACTIVE_ROI_ACTIONS = frozenset({"deleted", "retired"})
+
+
+def _winning_row(rows: list[dict[str, Any]], mark_field: str) -> dict[str, Any] | None:
+    """Mirror `ichthyolith_db.dedup.current_of`: human outranks inference, highest mark wins."""
+    if not rows:
+        return None
+    human = [r for r in rows if r.get("producer_kind") == "human"]
+    pool = human or rows
+    return max(
+        pool,
+        key=lambda r: (
+            int(r.get(mark_field) or 0),
+            str(r.get("recorded_at") or ""),
+            str(r.get("revision_id") or ""),
+        ),
+    )
+
+
+def resolve_current_rois(roi_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Resolve currently active `roi_state` rows (excluding deleted/retired winners)."""
+    by_entity: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in roi_rows:
+        by_entity[row["entity_id"]].append(row)
+    active: list[dict[str, Any]] = []
+    for group in by_entity.values():
+        winner = _winning_row(group, "roi_mark")
+        if winner is not None and winner.get("action") not in INACTIVE_ROI_ACTIONS:
+            active.append(winner)
+    return active
+
+
+def resolve_current_masks(
+    mask_rows: list[dict[str, Any]], active_entity_ids: set[str]
+) -> list[dict[str, Any]]:
+    """Resolve current `mask_state` rows per `(entity_id, objid)` for active ROIs only."""
+    by_pair: dict[tuple[str, str | None], list[dict[str, Any]]] = defaultdict(list)
+    for row in mask_rows:
+        if row["entity_id"] in active_entity_ids:
+            by_pair[(row["entity_id"], row.get("objid"))].append(row)
+    out: list[dict[str, Any]] = []
+    for group in by_pair.values():
+        winner = _winning_row(group, "roi_mask_mark")
+        if winner is not None:
+            out.append(winner)
+    return out
+
+
+def resolve_current_publications(
+    pub_rows: list[dict[str, Any]], active_entity_ids: set[str]
+) -> list[dict[str, Any]]:
+    """Resolve current `canonical_publication` rows per active entity."""
+    by_entity: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in pub_rows:
+        if row["entity_id"] in active_entity_ids:
+            by_entity[row["entity_id"]].append(row)
+    out: list[dict[str, Any]] = []
+    for group in by_entity.values():
+        winner = _winning_row(group, "publication_mark")
+        if winner is not None:
+            out.append(winner)
+    return out
+
+
 def suggest_next_flow(
-    roi_rows: list[dict[str, Any]],
-    mask_rows: list[dict[str, Any]],
-    pub_rows: list[dict[str, Any]],
+    current_rois: list[dict[str, Any]],
+    current_masks: list[dict[str, Any]],
+    current_pubs: list[dict[str, Any]],
     active_stages: dict[str, dict[str, Any]] | None = None,
 ) -> NextFlowHint | None:
-    """Suggest the next logical flow that hasn't been run yet for this fullframe."""
+    """Suggest the next logical flow from current active state (not deactivated history)."""
     active = active_stages or {}
     if active:
         return None
-    if not roi_rows:
+    if not current_rois:
         return NextFlowHint(
             deployment_name="detect-rois",
             button_label="Start ROI Detection (SATI)",
-            reason="No ROI detections recorded for this fullframe yet.",
+            reason="No active ROI detections recorded for this fullframe.",
         )
-    if not mask_rows:
+    if not current_masks:
         return NextFlowHint(
             deployment_name="segment-rois",
             button_label="Start Mask Segmentation (SAM2Plus)",
-            reason="ROIs are present, but mask segmentation has not run yet.",
+            reason="Active ROIs are present, but mask segmentation has not run yet.",
         )
-    if not pub_rows:
-        has_validated = any(r.get("roiid") is not None for r in roi_rows)
+    if not current_pubs:
+        has_validated = any(r.get("roiid") is not None for r in current_rois)
         if has_validated:
             return NextFlowHint(
                 deployment_name="publish-canonical",

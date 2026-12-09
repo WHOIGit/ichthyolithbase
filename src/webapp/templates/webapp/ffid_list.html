@@ -36,7 +36,6 @@
                 <th>Raw Image</th>
                 <th>Heightmap</th>
                 <th>Parsed FFID (best guess)</th>
-                <th>Config</th>
                 <th class="text-end">Action</th>
               </tr>
             </thead>
@@ -60,17 +59,10 @@
                       <span class="text-warning-emphasis small">Needs manual FFID</span>
                     {% endif %}
                   </td>
-                  <td>
-                    {% if item.has_config %}
-                      <span class="badge text-bg-info">YAML present</span>
-                    {% else %}
-                      <span class="text-secondary small">None</span>
-                    {% endif %}
-                  </td>
                   <td class="text-end">
                     <button type="button"
                             class="btn btn-sm btn-success"
-                            hx-get="{% url 'inbox_adopt_modal' %}?raw_image_key={{ item.raw_image_key|urlencode }}&raw_heightmap_key={{ item.raw_heightmap_key|default:''|urlencode }}&rel_stem={{ item.rel_stem|urlencode }}"
+                            hx-get="{% url 'inbox_adopt_modal' %}?raw_image_key={{ item.raw_image_key|urlencode }}&raw_heightmap_key={{ item.raw_heightmap_key|default:''|urlencode }}"
                             hx-target="#app-modal-content">
                       Adopt…
                     </button>

@@ -1,5 +1,4 @@
 import pytest
-import yaml
 
 from conftest import SAMPLE_FFID, SAMPLE_MODEL_SHA, SAMPLE_ROIID
 from webapp.models import LabelStudioProject
@@ -37,10 +36,11 @@ def test_me_requires_login(client):
 
 
 @pytest.mark.django_db
-def test_inbox_adopt_writes_yaml_and_launches_ingest(client, fake_upstream):
+def test_inbox_adopt_prefills_then_submits_directly(client, fake_upstream):
     raw_key = "ichthyoflow_inbox/106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200.tif"
     hm_key = "ichthyoflow_inbox/106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200.csv"
 
+    initial_objects = dict(fake_upstream.storage_objects)
     get_resp = client.get(
         "/inbox/adopt/",
         {"raw_image_key": raw_key, "raw_heightmap_key": hm_key},
@@ -48,12 +48,14 @@ def test_inbox_adopt_writes_yaml_and_launches_ingest(client, fake_upstream):
     assert get_resp.status_code == 200
     assert "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200" in get_resp.text
 
+    assert fake_upstream.storage_objects == initial_objects
+    assert not fake_upstream.prefect_runs_created
+
     post_resp = client.post(
         "/inbox/adopt/",
         {
             "raw_image_key": raw_key,
             "raw_heightmap_key": hm_key,
-            "rel_stem": "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200",
             "ffid": "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200",
             "site": "ODP-886",
             "ssid": "106__ODP-886__C_7H_5W_68-70cm__N1of1",
@@ -64,13 +66,13 @@ def test_inbox_adopt_writes_yaml_and_launches_ingest(client, fake_upstream):
     assert post_resp.status_code == 200
     assert "Ingest launched" in post_resp.text
 
-    cfg_key = "ichthyoflow_inbox/106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200.ingest-config.yaml"
-    assert cfg_key in fake_upstream.storage_objects
-    parsed = yaml.safe_load(fake_upstream.storage_objects[cfg_key].decode())
-    assert parsed["instrument_id"] == "whoi_keyence"
-    assert parsed["raw_heightmap_key"] == hm_key
+    assert fake_upstream.storage_objects == initial_objects
     assert len(fake_upstream.prefect_runs_created) == 1
-    assert fake_upstream.prefect_runs_created[0][1]["parameters"] == {"config_key": cfg_key}
+    submitted = fake_upstream.prefect_runs_created[0][1]["parameters"]["request"]
+    assert submitted["ffid"] == "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200"
+    assert submitted["instrument_id"] == "whoi_keyence"
+    assert submitted["raw_image_key"] == raw_key
+    assert submitted["raw_heightmap_key"] == hm_key
 
 
 @pytest.mark.django_db
@@ -128,6 +130,21 @@ def test_models_register_from_s3_and_labelstudio_crud(client, fake_upstream):
     assert ls_resp.status_code == 302
     assert LabelStudioProject.objects.filter(project_id=42, is_default=True).exists()
 
+    # A duplicate (base_url, project_id) fails atomically without clearing the existing default.
+    dup_resp = client.post(
+        "/labelstudio/",
+        {
+            "name": "ROI Review Dup",
+            "project_id": "42",
+            "base_url": "http://127.0.0.1:8081",
+            "flow_kind": "roi_review",
+            "is_default": "on",
+        },
+    )
+    assert dup_resp.status_code == 200
+    assert "Could not save project" in dup_resp.text
+    assert LabelStudioProject.objects.filter(project_id=42, is_default=True).exists()
+
 
 @pytest.mark.django_db
 def test_ffid_detail_uses_current_state_for_next_flow_and_keeps_history(client, fake_upstream):
@@ -174,7 +191,7 @@ def test_static_files_served_by_whitenoise_in_prod(settings, tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_home_and_ffid_list_without_csp_or_console_errors(site):
+def test_home_and_ffid_list_without_csp_or_console_errors(site, fake_upstream):
     page = site.open("/")
     page.locator(".status-tile").first.wait_for()
     assert page.locator(".status-tile .badge", has_text="ok").count() == 3
@@ -186,7 +203,16 @@ def test_home_and_ffid_list_without_csp_or_console_errors(site):
     # Clicking Adopt loads the HTMX wizard into the Bootstrap modal with zero CSP errors.
     page.locator("button", has_text="Adopt…").click()
     page.locator("#adopt-ffid").wait_for(state="visible")
-    assert page.locator("#adopt-ffid").input_value() == "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200"
+    ffid_field = page.locator("#adopt-ffid")
+    suggested = "106__ODP-886__C_7H_5W_68-70cm__N1of1_Z200"
+    assert ffid_field.input_value() == suggested
+    ffid_field.fill("unsaved edit")
+    page.get_by_role("button", name="Cancel").click()
+    ffid_field.wait_for(state="hidden")
+    page.get_by_role("button", name="Adopt…").click()
+    ffid_field.wait_for(state="visible")
+    assert ffid_field.input_value() == suggested
+    assert not fake_upstream.prefect_runs_created
 
     assert site.console.errors == []
     assert site.console.failed == []

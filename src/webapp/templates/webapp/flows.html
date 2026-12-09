@@ -75,8 +75,8 @@
                   </span>
                 </td>
                 <td class="mono small">
-                  {% if r.parameters.ffid %}
-                    <a href="{% url 'ffid_detail' r.parameters.ffid %}">{{ r.parameters.ffid }}</a>
+                  {% if r.ffid %}
+                    <a href="{% url 'ffid_detail' r.ffid %}">{{ r.ffid }}</a>
                   {% else %}
                     —
                   {% endif %}

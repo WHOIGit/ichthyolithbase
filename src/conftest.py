@@ -151,7 +151,7 @@ class FakeUpstream:
                 "id": "dep-ingest",
                 "name": "ingest-inbox",
                 "work_pool_name": "cpu",
-                "description": "Ingest one inbox config.",
+                "description": "Ingest one reviewed inbox image.",
             },
             {
                 "id": "dep-detect",
@@ -251,9 +251,6 @@ class FakeUpstream:
 
                     raise StorageError(f"missing {key}")
                 return upstream.storage_objects[key], "application/octet-stream"
-
-            def put_bytes(self, key: str, data: bytes, *, content_type: str = "") -> None:
-                upstream.storage_objects[key] = data
 
             def compute_sha256(self, key: str) -> tuple[str, int]:
                 data = upstream.storage_objects[key]

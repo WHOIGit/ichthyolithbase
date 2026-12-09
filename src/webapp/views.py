@@ -14,6 +14,7 @@ Navigation separates two workspaces:
 from __future__ import annotations
 
 import json
+import math
 from collections import defaultdict
 from pathlib import PurePosixPath
 from typing import Any
@@ -21,6 +22,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -29,8 +31,6 @@ import integrations
 from accounts.roles import Forbidden
 from integrations import CatalogueError, PrefectError, StorageError
 from integrations.inbox import (
-    CONFIG_FILENAME_SUFFIX,
-    dump_ingest_config_yaml,
     pair_inbox_objects,
     parse_ffid_guess,
 )
@@ -180,14 +180,10 @@ def ffid_table_partial(request):
 
 
 def inbox_adopt_modal(request):
-    """GET: prefilled adoption wizard modal. POST: write YAML config & launch ingest-inbox."""
-    raw_image_key = (
-        request.GET.get("raw_image_key") or request.POST.get("raw_image_key") or ""
-    ).strip()
-    raw_heightmap_key = (
-        request.GET.get("raw_heightmap_key") or request.POST.get("raw_heightmap_key") or ""
-    ).strip()
-    rel_stem = (request.GET.get("rel_stem") or request.POST.get("rel_stem") or "").strip()
+    """GET: prefilled adoption wizard modal. POST: submit reviewed values to ingest-inbox."""
+    fields = request.POST if request.method == "POST" else request.GET
+    raw_image_key = fields.get("raw_image_key", "").strip()
+    raw_heightmap_key = fields.get("raw_heightmap_key", "").strip()
 
     if not raw_image_key:
         return HttpResponse(
@@ -205,11 +201,6 @@ def inbox_adopt_modal(request):
     filename = PurePosixPath(raw_image_key).name
     stem = PurePosixPath(raw_image_key).stem
     guess = parse_ffid_guess(stem)
-
-    inbox_prefix = settings.ICHTHYOFLOW_S3_INBOX_PREFIX
-    if inbox_prefix and not inbox_prefix.endswith("/"):
-        inbox_prefix = f"{inbox_prefix}/"
-    config_key = f"{inbox_prefix}{rel_stem or stem}{CONFIG_FILENAME_SUFFIX}"
 
     if request.method == "POST":
         ffid = request.POST.get("ffid", "").strip()
@@ -232,6 +223,8 @@ def inbox_adopt_modal(request):
         if fa_raw:
             try:
                 focus_area = int(fa_raw)
+                if focus_area < 1:
+                    raise ValueError
             except ValueError:
                 form_errors.append("Focus area must be a positive integer.")
 
@@ -239,38 +232,36 @@ def inbox_adopt_modal(request):
         if px_raw:
             try:
                 pixel_size_um = float(px_raw)
+                if not math.isfinite(pixel_size_um) or pixel_size_um <= 0:
+                    raise ValueError
             except ValueError:
-                form_errors.append("Pixel size (µm) must be a number.")
+                form_errors.append("Pixel size (µm) must be a positive finite number.")
 
         if not form_errors:
-            yaml_bytes = dump_ingest_config_yaml(
-                raw_image_key=raw_image_key,
-                raw_heightmap_key=raw_heightmap_key or None,
-                ffid=ffid,
-                site=site,
-                ssid=ssid,
-                zoom=zoom,
-                focus_area=focus_area,
-                instrument_id=instrument_id,
-                pixel_size_um=pixel_size_um,
-                slide_id=slide_id,
-                ff_original_file=filename,
-                notes=notes,
-            )
+            submission = {
+                "raw_image_key": raw_image_key,
+                "raw_heightmap_key": raw_heightmap_key or None,
+                "ffid": ffid,
+                "site": site,
+                "ssid": ssid,
+                "zoom": zoom,
+                "focus_area": focus_area,
+                "instrument_id": instrument_id,
+                "pixel_size_um": pixel_size_um,
+                "slide_id": slide_id,
+                "ff_original_file": filename,
+                "notes": notes,
+            }
             try:
-                storage = integrations.default_storage_client()
-                storage.put_bytes(config_key, yaml_bytes, content_type="application/yaml")
-
                 prefect = integrations.default_prefect_client()
                 deployment = prefect.get_deployment_by_name("ingest-inbox")
                 if deployment is None:
                     form_errors.append(
-                        "Wrote ingest config to S3, but Prefect deployment "
-                        "'ingest-inbox' was not found."
+                        "Prefect deployment 'ingest-inbox' was not found."
                     )
                 else:
                     run = prefect.create_flow_run(
-                        deployment["id"], parameters={"config_key": config_key}
+                        deployment["id"], parameters={"request": submission}
                     )
                     return render(
                         request,
@@ -279,13 +270,13 @@ def inbox_adopt_modal(request):
                             "title": f"Ingest launched for {ffid}",
                             "deployment_name": "ingest-inbox",
                             "run": run,
-                            "detail": f"Wrote {config_key} and queued ingest-inbox.",
+                            "detail": f"Queued ingest for {filename}.",
                             "prefect_ui_url": settings.PREFECT_UI_URL.rstrip("/")
                             if settings.PREFECT_UI_URL
                             else "",
                         },
                     )
-            except (StorageError, PrefectError) as exc:
+            except PrefectError as exc:
                 form_errors.append(str(exc))
 
         return render(
@@ -294,8 +285,6 @@ def inbox_adopt_modal(request):
             {
                 "raw_image_key": raw_image_key,
                 "raw_heightmap_key": raw_heightmap_key,
-                "rel_stem": rel_stem,
-                "config_key": config_key,
                 "filename": filename,
                 "instruments": instruments,
                 "instruments_error": instruments_error,
@@ -321,8 +310,6 @@ def inbox_adopt_modal(request):
         {
             "raw_image_key": raw_image_key,
             "raw_heightmap_key": raw_heightmap_key,
-            "rel_stem": rel_stem,
-            "config_key": config_key,
             "filename": filename,
             "guess": guess,
             "instruments": instruments,
@@ -587,6 +574,8 @@ def flows(request):
 
     dep_names = {d["id"]: d.get("name", "") for d in deployments if "id" in d}
     for r in recent_runs:
+        params = r.get("parameters") or {}
+        r["ffid"] = params.get("ffid") or (params.get("request") or {}).get("ffid")
         r["deployment_name"] = dep_names.get(r.get("deployment_id") or "", "—")
         r["state_name"] = (r.get("state") or {}).get("name") or r.get("state_type", "Unknown")
 
@@ -842,19 +831,22 @@ def labelstudio_projects(request):
         else:
             try:
                 project_id = int(project_id_raw)
-                if is_default:
-                    LabelStudioProject.objects.filter(flow_kind=flow_kind).update(is_default=False)
-                LabelStudioProject.objects.create(
-                    name=name,
-                    project_id=project_id,
-                    base_url=base_url,
-                    flow_kind=flow_kind,
-                    is_default=is_default,
-                    notes=notes,
-                )
+                with transaction.atomic():
+                    if is_default:
+                        LabelStudioProject.objects.filter(flow_kind=flow_kind).update(
+                            is_default=False
+                        )
+                    LabelStudioProject.objects.create(
+                        name=name,
+                        project_id=project_id,
+                        base_url=base_url,
+                        flow_kind=flow_kind,
+                        is_default=is_default,
+                        notes=notes,
+                    )
                 messages.success(request, f"Added Label Studio project {name} (#{project_id}).")
                 return redirect("labelstudio_projects")
-            except Exception as exc:
+            except (ValueError, IntegrityError) as exc:
                 messages.error(request, f"Could not save project: {exc}")
 
     context.update(

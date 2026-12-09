@@ -120,7 +120,7 @@ def index_active_runs_by_ffid(
     result: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for run in active_runs:
         params = run.get("parameters") or {}
-        ffid = params.get("ffid")
+        ffid = params.get("ffid") or (params.get("request") or {}).get("ffid")
         if not ffid:
             continue
         dep_name = deployments_by_id.get(run.get("deployment_id") or "", "")

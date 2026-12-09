@@ -6,7 +6,6 @@
   {% csrf_token %}
   <input type="hidden" name="raw_image_key" value="{{ raw_image_key }}">
   <input type="hidden" name="raw_heightmap_key" value="{{ raw_heightmap_key }}">
-  <input type="hidden" name="rel_stem" value="{{ rel_stem }}">
   <div class="modal-body">
     {% if form_errors %}
       <div class="alert alert-danger py-2 small">
@@ -83,12 +82,9 @@
       <input class="form-control form-control-sm" id="adopt-notes" name="notes" value="{{ values.notes }}">
     </div>
 
-    <div class="form-text small">
-      Will write <span class="mono">{{ config_key }}</span> to S3 and launch <span class="mono">ingest-inbox</span>.
-    </div>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-    <button type="submit" class="btn btn-sm btn-success">Write Config &amp; Launch Ingest</button>
+    <button type="submit" class="btn btn-sm btn-success">Launch ingest</button>
   </div>
 </form>

@@ -18,7 +18,7 @@ class StorageError(Exception):
 
 
 class StorageClient:
-    """Thin wrapper over boto3 for reading imagery, scanning inbox/models, and writing configs."""
+    """Thin wrapper over boto3 for reading imagery, scanning the inbox, and reading models."""
 
     def __init__(
         self,
@@ -90,16 +90,6 @@ class StorageClient:
             return body, content_type
         except (ClientError, BotoCoreError) as exc:
             raise StorageError(f"Could not read s3://{self.bucket}/{key}: {exc}") from exc
-
-    def put_bytes(
-        self, key: str, data: bytes, *, content_type: str = "application/octet-stream"
-    ) -> None:
-        try:
-            self._client().put_object(
-                Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
-            )
-        except (ClientError, BotoCoreError) as exc:
-            raise StorageError(f"Could not write s3://{self.bucket}/{key}: {exc}") from exc
 
     def compute_sha256(self, key: str) -> tuple[str, int]:
         """Stream an S3 object and return (sha256_hex, size_bytes)."""
